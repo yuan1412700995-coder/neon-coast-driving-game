@@ -164,14 +164,14 @@ h2.big{margin:0 0 8px;font-size:36px;font-weight:900}
   <div class="card">
     <div class="kicker">原创开放世界驾驶</div>
     <h1>都市血债</h1>
-    <p class="sub">夜色城市，油门到底。抢现金、甩警车、冲上六星通缉——活得越久，赚得越多。撞车、开火都会涨通缉星，甩开追捕就能降星拿赏金。</p>
+    <p class="sub">夜色城市，油门到底。抢现金、做任务、闯紫帮地盘、甩警车路障、飞跃跳台——活得越久赚得越多。改装店升级装甲引擎火力，昼夜雨天都会变。</p>
     <button class="bigbtn" id="btnStart" type="button">开始游戏</button>
     <button class="ghostbtn" id="btnFull" type="button">全屏游玩</button>
     <div class="how">
       <div><b>驾驶</b>左手虚拟摇杆：上推加速，左右转向，下拉倒车。电脑用 WASD / 方向键。</div>
       <div><b>开火 · 刹车 · 氮气</b>右手三按钮。电脑：空格开火，Shift 氮气，S 刹车倒车。</div>
       <div><b>通缉星 1–6</b>星越多警车越多，5 星起警察会开枪。拉开距离可降星。</div>
-      <div><b>拾取</b>绿色现金、红色维修、蓝色氮气，地图上都有标记。</div>
+      <div><b>任务 · 帮派 · 改装</b>金色标记是限时任务；紫色区域是紫帮地盘；绿色改装店停车可维修升级；黄色跳台高速冲可飞跃。</div>
     </div>
     <div class="install" id="installBox">
       <h2>iPhone 添加到主屏幕，全屏像 App 一样玩</h2>
@@ -818,6 +818,7 @@ function render(){
    ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(pd.x+2,pd.y+4,7,4,0,0,6.29);ctx.fill();
    ctx.fillStyle=pd.col;ctx.beginPath();ctx.arc(pd.x,pd.y,7,0,6.29);ctx.fill();
    ctx.fillStyle='#f2c9a0';ctx.beginPath();ctx.arc(pd.x,pd.y-1,3.6,0,6.29);ctx.fill();}
+ drawV2World(vx0,vx1,vy0,vy1);
  /* cars */
  for(i=0;i<traffic.length;i++)if(traffic[i].x>vx0-90&&traffic[i].x<vx1+90&&traffic[i].y>vy0-90&&traffic[i].y<vy1+90)drawCar(traffic[i]);
  for(i=0;i<police.length;i++)drawCar(police[i]);
@@ -868,6 +869,7 @@ function render(){
    ctx.fillStyle='rgba(255,30,50,'+(0.1+0.08*Math.sin(performance.now()/180))+')';
    ctx.fillRect(0,0,W,H);
  }
+ drawV2Screen();
  drawMinimap();
 }
 function drawMinimap(){
@@ -890,12 +892,140 @@ function drawMinimap(){
  for(j=0;j<police.length;j++){mmx.fillStyle=ph?'#ff2d55':'#00a2ff';
    mmx.beginPath();mmx.arc(police[j].x*k,police[j].y*k,5.4,0,6.29);mmx.fill();
    mmx.strokeStyle='#fff';mmx.lineWidth=1.6;mmx.stroke();}
+ gang.forEach(function(g){mmx.fillStyle='#c084fc';mmx.beginPath();mmx.arc(g.x*k,g.y*k,4.6,0,6.29);mmx.fill();});
+ garages.forEach(function(g){mmx.fillStyle='#5ee88a';mmx.fillRect(g.x*k-4,g.y*k-4,8,8);});
+ if(mission){mmx.strokeStyle='rgba(255,214,10,.85)';mmx.lineWidth=2.4;mmx.setLineDash([6,5]);mmx.beginPath();mmx.moveTo(player.x*k,player.y*k);mmx.lineTo(mission.x*k,mission.y*k);mmx.stroke();mmx.setLineDash([]);
+  mmx.fillStyle='#ffd60a';mmx.beginPath();mmx.arc(mission.x*k,mission.y*k,6,0,6.29);mmx.fill();}
  /* player arrow */
  mmx.save();mmx.translate(player.x*k,player.y*k);mmx.rotate(player.angle);
  mmx.fillStyle='#ffd60a';mmx.strokeStyle='#111';mmx.lineWidth=1.6;
  mmx.beginPath();mmx.moveTo(10,0);mmx.lineTo(-7,-6.5);mmx.lineTo(-3.5,0);mmx.lineTo(-7,6.5);mmx.closePath();
  mmx.fill();mmx.stroke();mmx.restore();
 }
+
+/* ===== V2 systems inspired by REA modules: Gang/CopSpawn/Vehicle/Terrain/Atmosphere/Event/Routing/Shop (original code) ===== */
+var gang=[],roadblocks=[],mission=null,missionLv=1,airT=0,weatherT=0,raining=false,dayT=0.72,blockCd=8,shopNear=false;
+var zones=[{x:900,y:900,r:620,name:'紫帮地盘',col:'rgba(168,85,247,.13)'},{x:2700,y:2700,r:620,name:'紫帮地盘',col:'rgba(168,85,247,.13)'},{x:2700,y:900,r:520,name:'港口区',col:'rgba(0,194,255,.10)'},{x:900,y:2700,r:520,name:'山丘区',col:'rgba(94,232,138,.10)'}];
+var ramps=[{x:1800,y:1350,a:0},{x:1350,y:2250,a:Math.PI/2},{x:2700,y:1800,a:Math.PI},{x:900,y:1800,a:-Math.PI/2},{x:2250,y:900,a:Math.PI/2},{x:1800,y:3150,a:0}];
+var garages=[{x:450,y:1800},{x:3150,y:1800},{x:1800,y:450}];
+var upg={armor:0,engine:0,gun:0};
+try{var _u=JSON.parse(localStorage.getItem('dushi-upg')||'{}');upg.armor=_u.armor|0;upg.engine=_u.engine|0;upg.gun=_u.gun|0;}catch(e){}
+function saveUpg(){try{localStorage.setItem('dushi-upg',JSON.stringify(upg));}catch(e){}}
+var missionEl=document.createElement('div');
+missionEl.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translateX(-50%);z-index:6;background:rgba(10,13,22,.72);border:1px solid rgba(255,214,10,.5);color:#ffe97a;padding:7px 14px;border-radius:999px;font-size:14px;font-weight:700;display:none;pointer-events:none;white-space:nowrap';
+document.body.appendChild(missionEl);
+var shopEl=document.createElement('div');
+shopEl.style.cssText='position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);transform:translateX(-50%);z-index:7;display:none;gap:8px';
+shopEl.innerHTML='<button data-k="repair" style="padding:12px 14px;border-radius:14px;border:1px solid #5ee88a;background:rgba(10,30,20,.9);color:#fff;font-weight:800">维修 $200</button><button data-k="armor" style="padding:12px 14px;border-radius:14px;border:1px solid #00c2ff;background:rgba(10,20,40,.9);color:#fff;font-weight:800">装甲 $400</button><button data-k="engine" style="padding:12px 14px;border-radius:14px;border:1px solid #ffd60a;background:rgba(40,30,5,.9);color:#fff;font-weight:800">引擎 $400</button><button data-k="gun" style="padding:12px 14px;border-radius:14px;border:1px solid #ff6b81;background:rgba(40,10,20,.9);color:#fff;font-weight:800">火力 $400</button>';
+document.body.appendChild(shopEl);
+shopEl.addEventListener('click',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-k');if(!k)return;
+ if(k==='repair'){if(cash>=200&&player.hp<100){cash-=200;player.hp=100;toast('已维修满耐久');sfxCash();}else toast('现金不足或无需维修');}
+ else{if(cash>=400){cash-=400;upg[k]++;saveUpg();toast('升级成功 Lv'+upg[k]);sfxCash();}else toast('现金不足 $400');}});
+function spawnGang(z){var a=rand(0,6.28);return{x:clamp(z.x+Math.cos(a)*rand(150,420),90,WORLD-90),y:clamp(z.y+Math.sin(a)*rand(150,420),90,WORLD-90),angle:rand(0,6.28),speed:0,hp:110,wreck:0,steerVis:0,color:'#7c3aed',kind:'gang',shootCd:rand(0.6,1.4),hitCd:0,home:z};}
+function newMission(){var p=roadPoint();var d=Math.sqrt(dist2(p.x,p.y,player.x,player.y));
+ mission={x:p.x,y:p.y,t:Math.max(22,d/95),reward:300+missionLv*120};missionEl.style.display='block';}
+function initV2(){gang=[];roadblocks=[];missionLv=1;airT=0;blockCd=8;
+ zones.slice(0,2).forEach(function(z){for(var i=0;i<3;i++)gang.push(spawnGang(z));});
+ newMission();toast('新任务：赶到金色标记点');}
+function updateV2(dt){
+ dayT=(dayT+dt/240)%1;weatherT-=dt;
+ if(weatherT<=0){weatherT=rand(35,70);raining=Math.random()<0.35;if(state==='play')toast(raining?'下雨了，路面变滑':'雨停了');}
+ if(state!=='play'){missionEl.style.display='none';shopEl.style.display='none';return;}
+ /* mission / routing */
+ if(mission){mission.t-=dt;var md=Math.sqrt(dist2(mission.x,mission.y,player.x,player.y));
+  missionEl.textContent='任务 Lv'+missionLv+' · '+Math.round(md)+'m · '+Math.ceil(mission.t)+'s · 奖 $'+mission.reward;
+  if(md<70){cash+=mission.reward;score+=mission.reward;missionLv++;toast('任务完成 +$'+mission.reward);sfxCash();burst(player.x,player.y,22,['#ffd60a','#5ee88a','#fff'],240,0.7,5);newMission();}
+  else if(mission.t<=0){toast('任务超时，换一个');newMission();}}
+ /* ramps / air */
+ if(airT>0)airT-=dt;
+ else for(var i=0;i<ramps.length;i++){var r=ramps[i];
+  if(dist2(r.x,r.y,player.x,player.y)<55*55&&Math.abs(player.speed)>300&&Math.abs(angDiff(player.angle,r.a))<0.7){airT=0.85;score+=150;toast('飞跃！+150');beep(440,0.25,'sine',0.08,440);break;}}
+ /* gang */
+ var inZone=zones.slice(0,2).some(function(z){return dist2(z.x,z.y,player.x,player.y)<z.r*z.r;});
+ for(var gi=gang.length-1;gi>=0;gi--){var g=gang[gi];g.hitCd-=dt;g.shootCd-=dt;
+  var gd=Math.sqrt(dist2(g.x,g.y,player.x,player.y));
+  var hostile=inZone||gd<520;
+  var want=hostile?Math.atan2(player.y-g.y,player.x-g.x):Math.atan2(g.home.y-g.y,g.home.x-g.x)+Math.sin(gameT*0.5+gi)*0.8;
+  var px=g.x+Math.cos(g.angle)*84,py=g.y+Math.sin(g.angle)*84;
+  if(pointInBuilding(px,py,26))want=g.angle+1.05;
+  var diff=angDiff(want,g.angle);g.angle+=clamp(diff,-2.2*dt,2.2*dt);g.steerVis=clamp(diff,-0.5,0.5);
+  var ms=hostile?345:150;if(gd<120&&hostile)ms=210;
+  g.speed+=clamp(ms-g.speed,-400*dt,240*dt);
+  g.x+=Math.cos(g.angle)*g.speed*dt;g.y+=Math.sin(g.angle)*g.speed*dt;
+  if(collideBuildings(g,23)){g.speed*=0.35;}
+  carCarCollision(g,dt,false);
+  if(gang.indexOf(g)<0)continue;
+  if(hostile&&g.shootCd<=0&&gd>150&&gd<440){g.shootCd=rand(0.9,1.6);
+   var a=Math.atan2(player.y-g.y,player.x-g.x)+rand(-0.1,0.1);
+   bullets.push({x:g.x+Math.cos(a)*30,y:g.y+Math.sin(a)*30,vx:Math.cos(a)*740,vy:Math.sin(a)*740,from:'police',life:0.8});if(gd<520)sfxShot();}
+  if(g.hp<45&&Math.random()<0.4)particles.push({x:g.x,y:g.y,vx:rand(-14,14),vy:rand(-42,-18),life:1,max:1,col:'#39415a',size:rand(6,11)});
+ }
+ /* player bullets vs gang */
+ for(var bi=bullets.length-1;bi>=0;bi--){var b=bullets[bi];if(b.from!=='player')continue;
+  for(var gj=gang.length-1;gj>=0;gj--){if(dist2(b.x,b.y,gang[gj].x,gang[gj].y)<30*30){
+   gang[gj].hp-=36+upg.gun*10;bullets.splice(bi,1);burst(b.x,b.y,9,['#c084fc','#ffd60a','#fff'],210,0.35,4);addHeat(14);score+=25;
+   if(gang[gj].hp<=0){explode(gang[gj]);kills++;cash+=250;score+=250;toast('击毁紫帮车辆 +$250');gang.splice(gj,1);
+    setTimeout(function(){if(state==='play')gang.push(spawnGang(pick(zones.slice(0,2))));},4000);}
+   break;}}}
+ /* CopSpawn roadblocks */
+ blockCd-=dt;
+ if(stars>=3&&blockCd<=0){blockCd=rand(14,22);
+  var bx=clamp(player.x+Math.cos(player.angle)*620,140,WORLD-140),by=clamp(player.y+Math.sin(player.angle)*620,140,WORLD-140);
+  roadblocks.push({x:bx,y:by,a:player.angle+Math.PI/2,t:26});toast('前方警察路障！');}
+ for(var ri=roadblocks.length-1;ri>=0;ri--){var rb=roadblocks[ri];rb.t-=dt;
+  if(rb.t<=0){roadblocks.splice(ri,1);continue;}
+  if(airT<=0&&dist2(rb.x,rb.y,player.x,player.y)<95*95&&Math.abs(player.speed)>60){
+   player.speed*=Math.pow(0.25,dt*3);if(Math.random()<dt*2)damagePlayer(2);}}
+ /* vehicle damage smoke/fire */
+ if(player.hp<55&&Math.random()<0.55)particles.push({x:player.x+rand(-14,14),y:player.y+rand(-14,14),vx:rand(-16,16),vy:rand(-48,-22),life:1.1,max:1.1,col:player.hp<28?'#ff7a45':'#39415a',size:rand(6,12)});
+ /* shop */
+ shopNear=garages.some(function(gg){return dist2(gg.x,gg.y,player.x,player.y)<120*120;});
+ shopEl.style.display=(shopNear&&Math.abs(player.speed)<70)?'flex':'none';
+ /* engine upgrade boost */
+ if(input.throttle>0&&upg.engine>0)player.speed+=upg.engine*14*dt;
+}
+function drawV2World(vx0,vx1,vy0,vy1){
+ zones.forEach(function(z){ctx.fillStyle=z.col;ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,6.29);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='900 30px "PingFang SC",sans-serif';ctx.textAlign='center';ctx.fillText(z.name,z.x,z.y-z.r+44);});
+ garages.forEach(function(g){ctx.fillStyle='rgba(94,232,138,.18)';rr(g.x-70,g.y-70,140,140,18);ctx.fill();
+  ctx.strokeStyle='#5ee88a';ctx.lineWidth=3;rr(g.x-70,g.y-70,140,140,18);ctx.stroke();
+  ctx.fillStyle='#d9f99d';ctx.font='900 26px "PingFang SC",sans-serif';ctx.textAlign='center';ctx.fillText('改装店',g.x,g.y+9);});
+ ramps.forEach(function(r){ctx.save();ctx.translate(r.x,r.y);ctx.rotate(r.a);
+  ctx.fillStyle='#8a6d1f';ctx.beginPath();ctx.moveTo(-42,-34);ctx.lineTo(46,0);ctx.lineTo(-42,34);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#ffd60a';ctx.lineWidth=4;ctx.stroke();ctx.restore();});
+ roadblocks.forEach(function(rb){ctx.save();ctx.translate(rb.x,rb.y);ctx.rotate(rb.a);
+  for(var i=-2;i<=2;i++){ctx.fillStyle=i%2?'#f4f6fb':'#e01e37';rr(i*42-19,-12,38,24,5);ctx.fill();}
+  ctx.fillStyle='#111';for(var s=-4;s<=4;s++){ctx.beginPath();ctx.moveTo(s*22,-34);ctx.lineTo(s*22+7,-20);ctx.lineTo(s*22-7,-20);ctx.closePath();ctx.fill();}
+  ctx.restore();});
+ if(mission&&state==='play'){var pul=1+0.18*Math.sin(performance.now()/160);
+  ctx.strokeStyle='#ffd60a';ctx.lineWidth=6;ctx.beginPath();ctx.arc(mission.x,mission.y,58*pul,0,6.29);ctx.stroke();
+  ctx.fillStyle='rgba(255,214,10,.22)';ctx.beginPath();ctx.arc(mission.x,mission.y,58*pul,0,6.29);ctx.fill();
+  ctx.fillStyle='#ffd60a';ctx.font='900 34px sans-serif';ctx.textAlign='center';ctx.fillText('★',mission.x,mission.y+12);
+  /* routing arrow from player */
+  var a=Math.atan2(mission.y-player.y,mission.x-player.x);
+  ctx.save();ctx.translate(player.x+Math.cos(a)*86,player.y+Math.sin(a)*86);ctx.rotate(a);
+  ctx.fillStyle='#ffd60a';ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(-12,-12);ctx.lineTo(-5,0);ctx.lineTo(-12,12);ctx.closePath();ctx.fill();ctx.restore();}
+ gang.forEach(function(g){drawCar(g);
+  ctx.fillStyle='#c084fc';ctx.font='900 15px sans-serif';ctx.textAlign='center';ctx.fillText('紫帮',g.x,g.y-36);});
+ if(stars>=5&&state==='play'){ /* heli spotlight */
+  var hx=player.x+Math.sin(gameT*0.7)*180,hy=player.y+Math.cos(gameT*0.9)*180;
+  var hg=ctx.createRadialGradient(hx,hy,10,hx,hy,240);
+  hg.addColorStop(0,'rgba(255,255,220,.34)');hg.addColorStop(1,'rgba(255,255,220,0)');
+  ctx.fillStyle=hg;ctx.beginPath();ctx.arc(hx,hy,240,0,6.29);ctx.fill();
+  ctx.fillStyle='#dbe4f5';ctx.font='900 20px sans-serif';ctx.textAlign='center';ctx.fillText('🚁',hx,hy-190);}
+}
+function drawV2Screen(){
+ var night=clamp(Math.sin((dayT-0.25)*Math.PI*2)*0.5+0.5,0,1); /* 0 day 1 night-ish */
+ ctx.fillStyle='rgba(8,12,40,'+(night*0.16)+')';ctx.fillRect(0,0,W,H);
+ if(raining){ctx.strokeStyle='rgba(170,210,255,.5)';ctx.lineWidth=1.6;ctx.beginPath();
+  for(var i=0;i<90;i++){var x=(i*97+performance.now()*0.55)%W,y=(i*173+performance.now()*1.15)%H;
+   ctx.moveTo(x,y);ctx.lineTo(x-7,y+22);}ctx.stroke();}
+ if(airT>0){ctx.fillStyle='#ffe97a';ctx.font='900 22px "PingFang SC",sans-serif';ctx.textAlign='center';ctx.fillText('飞跃中！',W/2,110);}
+}
+var _resetGame=resetGame;resetGame=function(){_resetGame();initV2();};
+var _update=update;update=function(dt){_update(dt);updateV2(dt);};
+var _damagePlayer=damagePlayer;damagePlayer=function(n){_damagePlayer(n*Math.pow(0.82,upg.armor));};
+
 /* ---------- HUD ---------- */
 var elCash=document.getElementById('cash'),elScore=document.getElementById('score'),
  elHp=document.getElementById('hpfill'),elHpNum=document.getElementById('hpnum'),
