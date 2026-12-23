@@ -1,0 +1,18 @@
+{
+ "name": "风雪雪山徒步",
+ "short_name": "风雪雪山",
+ "start_url": ".",
+ "scope": ".",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#143c6e",
+ "theme_color": "#143c6e",
+ "icons": [
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ]
+}
